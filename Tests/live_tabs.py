@@ -11,7 +11,9 @@ through ./bench's socket, everything removed afterwards.
   1's tab for it asleep, saying where it went over the picture of it;
 - picked back in window 1 (Bring here picks it too), it goes back the same
   way;
-- put to sleep where it went, picked in the other window, it wakes there.
+- put to sleep where it went, picked in the other window, it wakes there;
+- out of a Split View pane, the split stays, that pane saying so;
+- the window holding the page closed, the page goes on in the other.
 """
 import sys
 import time
@@ -125,6 +127,18 @@ def main():
              (st["splits"], st["visibleIDs"]))
         t.ok("…c's pane no longer away", (tab(1, "c") or {}).get("away") is False, tab(1, "c"))
         t.ok("…window 2 says where it went", (tab(2, "c") or {}).get("away") is True, tab(2, "c"))
+
+        # The window holding the page closed: the page goes on, in window 1,
+        # where c's pane said it was elsewhere, as it was.
+        sv.sp("select", id=tid(2, "c"), window=2)
+        t.ok("c in 2 again", settled(lambda: (tab(2, "c") or {}).get("web") == pane), tab(2, "c"))
+        sv.cmd({"do": "eval", "id": tid(2, "c"), "js": "window.held = 'kept'", "window": 2})
+        sv.cmd({"do": "windows", "action": "close", "n": 2}); time.sleep(2)
+        t.ok("window 2 closed", len(sv.cmd({"do": "windows"})["windows"]) == 1, sv.cmd({"do": "windows"}))
+        t.ok("…c's page in 1: the same view", settled(lambda: (tab(1, "c") or {}).get("web") == pane), (pane, tab(1, "c")))
+        t.ok("…nothing loaded again", held(1, "c") == "kept", held(1, "c"))
+        t.ok("…no longer saying it's elsewhere", (tab(1, "c") or {}).get("away") is False, tab(1, "c"))
+        t.ok("…in its pane, the split as it was", set(state(1)["visibleIDs"]) == {tid(1, "b"), tid(1, "c")}, state(1)["visibleIDs"])
     finally:
         t.done(); sv.finish()
     sys.exit(1 if t.failed else 0)

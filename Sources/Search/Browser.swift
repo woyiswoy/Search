@@ -5055,6 +5055,8 @@ final class Browser: NSObject, ObservableObject {
 
     /// Its window closed for good, with others open: every page let go.
     func closeAll() {
+        // Before it stops being one of the windows listing the same tabs.
+        handOffLivePages()
         retired = true
         dozing?.invalidate()
         dozing = nil

@@ -485,6 +485,25 @@ extension Browser {
         return live
     }
 
+    /// This window closing, with Move the page to the window you're using
+    /// on: each page here of a tab every window lists goes to another
+    /// window's sleeping tab for it, in its place, rather than closing with
+    /// the window. There it is as it was when next looked at, and sleeps
+    /// when left long enough, as any tab does.
+    func handOffLivePages() {
+        guard mirrors, prefs.movesLivePages, twinsJoined else { return }
+        for live in tabs where live.built != nil {
+            guard let id = live.twinID,
+                  let found = twins(of: id).first(where: { pair in
+                      pair.tab.built == nil && pair.browser.tabs.contains { $0.id == pair.tab.id }
+                  })
+            else { continue }
+            found.browser.swap(found.tab, for: live)
+            // Here, the sleeping tab closes with the window in its place.
+            swap(live, for: found.tab)
+        }
+    }
+
     /// When a tab every window lists was last left, in any window: a tab
     /// left alone here and read in another isn't left alone (Closing.swift).
     func lastLeft(_ tab: Tab) -> Date {
