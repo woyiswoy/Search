@@ -54,7 +54,7 @@ def settled(cond, within=6):
 def main():
     t = sv.T()
     try:
-        sv.setup(spaces=True); sv.launch()
+        sv.setup(spaces=True, splitView=True); sv.launch()
         sv.page("a"); sv.page("b")
         sv.cmd({"do": "windows", "action": "new"}); time.sleep(1.5)
         sv.cmd({"do": "settings", "set": "tabs.mirror", "value": True})
@@ -96,6 +96,35 @@ def main():
         t.ok("picked in 2: woken there", settled(lambda: (tab(2, "a") or {}).get("built")), tab(2, "a"))
         t.ok("…no longer saying it's elsewhere", (tab(2, "a") or {}).get("away") is False, tab(2, "a"))
         t.ok("…still asleep in 1", not (tab(1, "a") or {}).get("built"), tab(1, "a"))
+
+        # In a Split View in 1, picked in 2: the split stays, that pane
+        # saying where its page went, the other page still there.
+        sv.page("c")
+        t.ok("window 2 lists c", settled(lambda: tab(2, "c") is not None), state(2)["tabs"])
+        sv.sp("pair", id=tid(1, "c"), **{"with": tid(1, "b")}, side="right")
+        sv.sp("select", id=tid(1, "b"))
+        t.ok("b | c on screen in 1", settled(lambda: set(state(1)["visibleIDs"]) == {tid(1, "b"), tid(1, "c")}), state(1)["visibleIDs"])
+        t.ok("…both awake", settled(lambda: (tab(1, "b") or {}).get("built") and (tab(1, "c") or {}).get("built")),
+             (tab(1, "b"), tab(1, "c")))
+        pane = tab(1, "c")["web"]
+        beside = tab(1, "b")["web"]
+
+        sv.sp("select", id=tid(2, "c"), window=2)
+        t.ok("c picked in 2: the same view there", settled(lambda: (tab(2, "c") or {}).get("web") == pane), (pane, tab(2, "c")))
+        st = state(1)
+        t.ok("…the split stays in 1", len(st["splits"]) == 1 and set(st["splits"][0]["tabs"]) == {tid(1, "b"), tid(1, "c")}, st["splits"])
+        t.ok("…both panes still up", set(st["visibleIDs"]) == {tid(1, "b"), tid(1, "c")}, st["visibleIDs"])
+        t.ok("…c's pane says where it went", (tab(1, "c") or {}).get("away") is True, tab(1, "c"))
+        t.ok("…over the picture of it", settled(lambda: (tab(1, "c") or {}).get("covered")), tab(1, "c"))
+        t.ok("…b untouched beside it", (tab(1, "b") or {}).get("web") == beside, tab(1, "b"))
+
+        sv.sp("select", id=tid(1, "c"))
+        t.ok("Bring here in the pane: the same view back", settled(lambda: (tab(1, "c") or {}).get("web") == pane), tab(1, "c"))
+        st = state(1)
+        t.ok("…in the split still", len(st["splits"]) == 1 and set(st["visibleIDs"]) == {tid(1, "b"), tid(1, "c")},
+             (st["splits"], st["visibleIDs"]))
+        t.ok("…c's pane no longer away", (tab(1, "c") or {}).get("away") is False, tab(1, "c"))
+        t.ok("…window 2 says where it went", (tab(2, "c") or {}).get("away") is True, tab(2, "c"))
     finally:
         t.done(); sv.finish()
     sys.exit(1 if t.failed else 0)
