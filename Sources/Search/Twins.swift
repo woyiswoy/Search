@@ -454,6 +454,27 @@ extension Browser {
         tab.restore(url: url, title: twin.title, name: tab.name, state: state)
     }
 
+    /// Move the page to the window you're using: a tab picked here, asleep,
+    /// whose page another window has awake. That page comes over, view and
+    /// all, as Move to Window brings a tab, and the other window takes this
+    /// one's sleeping tab in its place. They are the same tab in every row,
+    /// so neither row changes, only which window has the page. Nil when
+    /// there is no page to take.
+    func takeLivePage(for tab: Tab) -> Tab? {
+        guard mirrors, prefs.movesLivePages, twinsJoined, tab.built == nil, let id = tab.twinID,
+              tabs.contains(where: { $0.id == tab.id }),
+              let found = twins(of: id).first(where: { pair in
+                  pair.tab.built != nil && pair.browser.tabs.contains { $0.id == pair.tab.id }
+              })
+        else { return nil }
+        let live = found.tab
+        found.browser.swap(live, for: tab)
+        // Not yet the active one here, so that picking it goes all the way.
+        if activeID == tab.id { activeID = nil }
+        swap(tab, for: live)
+        return live
+    }
+
     /// When a tab every window lists was last left, in any window: a tab
     /// left alone here and read in another isn't left alone (Closing.swift).
     func lastLeft(_ tab: Tab) -> Date {
