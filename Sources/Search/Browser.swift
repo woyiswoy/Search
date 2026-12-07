@@ -6083,6 +6083,13 @@ final class Browser: NSObject, ObservableObject {
         if let live = takeLivePage(for: tab) {
             return select(live, floatPrevious: floatPrevious, unfoldGroup: unfoldGroup)
         }
+        // Picked again here, its page gone to another window that has let
+        // it sleep since: woken here, as any sleeping tab picked is.
+        if tab.away, tab.id == activeID {
+            catchUp(tab)
+            if !tab.wake() { tab.revive() }
+            return
+        }
         // Paused from the player and gone to: the pause is the page's now,
         // to play from its own button (Player.swift).
         if tab.stilled { tab.handPause() }

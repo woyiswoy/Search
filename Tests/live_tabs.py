@@ -8,8 +8,10 @@ through ./bench's socket, everything removed afterwards.
 
 - picked in window 2, the tab awake in window 1 comes over: the same view,
   nothing loaded again (a value the page holds is still there), and window
-  1's tab for it asleep;
-- picked back in window 1, it goes back the same way.
+  1's tab for it asleep, saying where it went over the picture of it;
+- picked back in window 1 (Bring here picks it too), it goes back the same
+  way;
+- put to sleep where it went, picked in the other window, it wakes there.
 """
 import sys
 import time
@@ -74,10 +76,26 @@ def main():
              [x["url"] for x in state(1)["tabs"]] == [x["url"] for x in state(2)["tabs"]],
              ([x["url"] for x in state(1)["tabs"]], [x["url"] for x in state(2)["tabs"]]))
 
+        t.ok("…window 1 says where it went", (tab(1, "a") or {}).get("away") is True, tab(1, "a"))
+        t.ok("…over the picture of it", settled(lambda: (tab(1, "a") or {}).get("covered")), tab(1, "a"))
+        t.ok("…window 2 doesn't", (tab(2, "a") or {}).get("away") is False, tab(2, "a"))
+
+        # Bring here: the button picks the tab, as its row does.
         sv.sp("select", id=tid(1, "a"))
         t.ok("picked back in 1: the same view", settled(lambda: (tab(1, "a") or {}).get("web") == view), tab(1, "a"))
         t.ok("…nothing loaded again", held(1, "a") == "kept", held(1, "a"))
         t.ok("…asleep in 2", not (tab(2, "a") or {}).get("built"), tab(2, "a"))
+        t.ok("…window 2 says where it went", (tab(2, "a") or {}).get("away") is True, tab(2, "a"))
+        t.ok("…window 1 doesn't", (tab(1, "a") or {}).get("away") is False, tab(1, "a"))
+
+        # Put to sleep in 1 since, out of sight: picked in 2, it wakes there.
+        sv.sp("select", id=tid(1, "b"))
+        slept = sv.cmd({"do": "sleep", "id": tid(1, "a"), "hand": True})
+        t.ok("asleep in 1 now", slept.get("asleep") is True, slept)
+        sv.sp("select", id=tid(2, "a"), window=2)
+        t.ok("picked in 2: woken there", settled(lambda: (tab(2, "a") or {}).get("built")), tab(2, "a"))
+        t.ok("…no longer saying it's elsewhere", (tab(2, "a") or {}).get("away") is False, tab(2, "a"))
+        t.ok("…still asleep in 1", not (tab(1, "a") or {}).get("built"), tab(1, "a"))
     finally:
         t.done(); sv.finish()
     sys.exit(1 if t.failed else 0)

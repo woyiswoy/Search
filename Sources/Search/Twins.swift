@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 // Same tabs in every window: Settings › Tabs › Windows, off unless asked for.
 // Arc's sidebar is the same in every window; a user asked for it ("tabs
@@ -468,7 +468,17 @@ extension Browser {
               })
         else { return nil }
         let live = found.tab
+        // On screen there, that window goes on showing the page as it was,
+        // under a word saying where it went (Stage.swift).
+        if found.browser.visibleTabIDs.contains(live.id) {
+            live.snapshot { [weak tab] data in
+                guard let tab, tab.away, let data, let image = NSImage(data: data) else { return }
+                tab.cover(with: image)
+            }
+        }
         found.browser.swap(live, for: tab)
+        tab.away = true
+        live.away = false
         // Not yet the active one here, so that picking it goes all the way.
         if activeID == tab.id { activeID = nil }
         swap(tab, for: live)
